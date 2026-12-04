@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#25204f">
+    <title>SmartStudy Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+</head>
+<body>
+    <aside class="sidebar">
+        <a class="brand" href="#dashboard">📘 SmartStudy</a>
+        <p class="menu-title">MAIN MENU</p>
+        <nav aria-label="Main navigation">
+            <a href="#dashboard">🏠 Dashboard</a>
+            <a href="#subjects">📚 Subjects</a>
+            <a href="#timetable">🗓️ Timetable</a>
+            <a href="#progress">📊 Progress</a>
+            <a href="#recommendations">💡 Recommendations</a>
+            <a href="#study-plan">📅 Study plan</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <h1>Welcome to SmartStudy 👋</h1>
+                <p>Your personal adaptive study planner</p>
+            </div>
+            <span class="profile">🎓 Student Dashboard</span>
+        </header>
+
+        <section id="dashboard" aria-labelledby="dashboard-title">
+            <h2 class="section-heading" id="dashboard-title">Dashboard Overview</h2>
+            <div class="summary">
+                <article class="summary-card purple">
+                    <span class="summary-icon" aria-hidden="true">📚</span>
+                    <p>Total Tasks</p>
+                    <h3>{{ total_tasks }}</h3>
+                </article>
+                <article class="summary-card green">
+                    <span class="summary-icon" aria-hidden="true">✅</span>
+                    <p>Completed Tasks</p>
+                    <h3>{{ completed_tasks }}</h3>
+                </article>
+                <article class="summary-card orange">
+                    <span class="summary-icon" aria-hidden="true">⏳</span>
+                    <p>Pending Tasks</p>
+                    <h3>{{ pending_tasks }}</h3>
+                </article>
+            </div>
+        </section>
+
+        <section class="card" id="subjects" aria-labelledby="subjects-title">
+            <h2 id="subjects-title">📚 Subjects</h2>
+            <p class="muted">Add and manage the subjects you are studying.</p>
+            <form method="post" class="form-row">
+                <input type="hidden" name="action" value="subject">
+                <label class="sr-only" for="subject-name">Subject name</label>
+                <input id="subject-name" type="text" name="subject"
+                       placeholder="Enter subject name" maxlength="100" required>
+                <button type="submit">Add Subject</button>
+            </form>
+
+            <div class="subject-list">
+                {% for subject in subjects %}
+                    <span class="subject-item">📖 {{ subject }}</span>
+                {% else %}
+                    <p class="empty">No subjects added yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="card" id="timetable" aria-labelledby="timetable-title">
+            <h2 id="timetable-title">🗓️ Study Timetable</h2>
+            <p class="muted">Plan a task and choose how long you want to study.</p>
+            <form method="post" class="form-grid">
+                <input type="hidden" name="action" value="timetable">
+                <label class="sr-only" for="task-subject">Subject</label>
+                <select id="task-subject" name="subject" required>
+                    <option value="">Select a subject</option>
+                    {% for subject in subjects %}
+                        <option value="{{ subject }}">{{ subject }}</option>
+                    {% endfor %}
+                </select>
+                <label class="sr-only" for="task-name">Study task</label>
+                <input id="task-name" type="text" name="task"
+                       placeholder="Enter study task" maxlength="200" required>
+                <label class="sr-only" for="task-duration">Duration in hours</label>
+                <input id="task-duration" type="number" name="duration"
+                       placeholder="Hours" min="0.25" max="12" step="0.25" required>
+                <button type="submit">Add Task</button>
+            </form>
+
+            <h3 class="subheading">Your Study Tasks</h3>
+            <div class="task-list">
+                {% for task in timetable %}
+                    <article class="task-item">
+                        <div class="task-info">
+                            <h3>{{ task['task'] }}</h3>
+                            <p>📚 {{ task['subject'] }}</p>
+                            <p>⏱️ {{ task['duration'] }} hours</p>
+                            {% if task['completed'] %}
+                                <span class="status completed">Completed</span>
+                            {% else %}
+                                <span class="status pending">Pending</span>
+                            {% endif %}
+                        </div>
+                        <div class="task-actions">
+                            {% if not task['completed'] %}
+                                <form method="post">
+                                    <input type="hidden" name="action" value="complete">
+                                    <input type="hidden" name="task_id" value="{{ task['id'] }}">
+                                    <button type="submit" class="complete-btn">Mark Completed</button>
+                                </form>
+                            {% endif %}
+                            <form method="post">
+                                <input type="hidden" name="action" value="delete_task">
+                                <input type="hidden" name="task_id" value="{{ task['id'] }}">
+                                <button type="submit" class="delete-btn">Delete</button>
+                            </form>
+                        </div>
+                    </article>
+                {% else %}
+                    <p class="empty">No study tasks added yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="card" id="progress" aria-labelledby="progress-title">
+            <h2 id="progress-title">📊 Progress Tracker</h2>
+            <p class="muted">Update your progress for each subject.</p>
+            {% for item in progress %}
+                <div class="progress-item">
+                    <div class="progress-heading">
+                        <strong>{{ item['subject'] }}</strong>
+                        <strong>{{ item['percentage'] }}%</strong>
+                    </div>
+                    <div class="progress-bg"
+                         role="progressbar"
+                         aria-label="{{ item['subject'] }} progress"
+                         aria-valuemin="0"
+                         aria-valuemax="100"
+                         aria-valuenow="{{ item['percentage'] }}">
+                        <div class="progress-fill"
+                             style="width: {{ item['percentage'] }}%;"></div>
+                    </div>
+                    <form method="post" class="progress-form">
+                        <input type="hidden" name="action" value="progress">
+                        <input type="hidden" name="subject" value="{{ item['subject'] }}">
+                        <label class="sr-only" for="progress-{{ loop.index }}">
+                            {{ item['subject'] }} progress percentage
+                        </label>
+                        <input id="progress-{{ loop.index }}" type="number" name="percentage"
+                               min="0" max="100" value="{{ item['percentage'] }}" required>
+                        <button type="submit">Update</button>
+                    </form>
+                </div>
+            {% else %}
+                <p class="empty">Add a subject to start tracking progress.</p>
+            {% endfor %}
+
+            <div class="chart-container">
+                <h3>Subject Progress Chart</h3>
+                <canvas id="progressChart" role="img"
+                        aria-label="Bar chart showing progress for each subject"></canvas>
+            </div>
+        </section>
+
+        <section class="card" id="recommendations" aria-labelledby="recommendations-title">
+            <h2 id="recommendations-title">💡 Smart Recommendations</h2>
+            <p class="muted">Suggestions based on your subject progress.</p>
+            {% for recommendation in recommendations %}
+                <article class="recommendation">
+                    <h3>{{ recommendation['subject'] }}</h3>
+                    <p>{{ recommendation['message'] }}</p>
+                    <p>⏱️ Suggested study time: {{ recommendation['hours'] }} hours</p>
+                    <span class="priority">{{ recommendation['priority'] }} Priority</span>
+                </article>
+            {% else %}
+                <p class="empty">Add a subject to get study recommendations.</p>
+            {% endfor %}
+        </section>
+
+        <section class="card" id="study-plan" aria-labelledby="study-plan-title">
+            <h2 id="study-plan-title">📅 Today's Study Plan</h2>
+            {% for plan in study_plan %}
+                <article class="recommendation">
+                    <h3>{{ plan['subject'] }} · {{ plan['hours'] }} hours</h3>
+                    <p>{{ plan['focus'] }}</p>
+                    <span class="priority">{{ plan['priority'] }} Priority</span>
+                </article>
+            {% else %}
+                <p class="empty">Your study plan will appear when you add subjects.</p>
+            {% endfor %}
+        </section>
+
+        <footer>
+            <p>SmartStudy &copy; 2026 | Study Smarter, Not Harder</p>
+        </footer>
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const subjectNames = {{ progress | map(attribute='subject') | list | tojson }};
+            const progressValues = {{ progress | map(attribute='percentage') | list | tojson }};
+            const chartElement = document.getElementById("progressChart");
+
+            if (chartElement && typeof Chart !== "undefined" && subjectNames.length > 0) {
+                new Chart(chartElement, {
+                    type: "bar",
+                    data: {
+                        labels: subjectNames,
+                        datasets: [{
+                            label: "Progress (%)",
+                            data: progressValues,
+                            backgroundColor: [
+                                "#7655d9",
+                                "#16b88a",
+                                "#f5a623",
+                                "#ec669b",
+                                "#39a9db"
+                            ],
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                ticks: { stepSize: 20 }
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
